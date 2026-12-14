@@ -108,3 +108,7 @@ La CI GitHub lance les deux suites, hassfest et la validation HACS.
   contacteur. Sans saut, le ballon est considéré plein jusqu'au soir.
 - **Surplus absorbable par les radiateurs** : Orchestrator ne le publie pas encore. Sans ce
   capteur, Helm n'attribue pas de soleil aux radiateurs.
+
+## Licence
+
+MIT, voir [LICENSE](LICENSE).
