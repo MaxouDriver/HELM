@@ -7,6 +7,7 @@ the advisory switch says whether orders are applied or only logged.
 
 from __future__ import annotations
 
+import asyncio
 from collections import deque
 from dataclasses import fields
 from datetime import date, datetime, timedelta
@@ -15,7 +16,7 @@ from typing import Any
 from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Context, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import (
@@ -25,6 +26,7 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
+from homeassistant.util.ulid import ulid_now
 
 from .const import (
     BOOL_OPTIONS,
@@ -140,6 +142,10 @@ class Controller:
         self._boiler_power: float | None = None
         self._unsubs: list[CALLBACK_TYPE] = []
         self._cancel_jump: CALLBACK_TYPE | None = None
+        self._lock = asyncio.Lock()
+        # Writes carry a parent context, as automations' do: the VMC heater's
+        # manual-mode tracker takes a write without parent for a person.
+        self._parent_id = ulid_now()
         self._debouncer = Debouncer(
             hass, LOGGER, cooldown=DEBOUNCE_SECONDS, immediate=False, function=self.async_run
         )
@@ -203,10 +209,18 @@ class Controller:
         state = self._state(CONF_RADIATORS_POWER)
         if state is None:
             return 0.0
-        value = _float(state.attributes.get(RADIATORS_POWER_ATTRIBUTE))
-        if value is None:
-            value = _float(state.state)
-        return value or 0.0
+        if RADIATORS_POWER_ATTRIBUTE in state.attributes:
+            # Radiator Orchestrator's budget sensor: its state is the budget, not a draw.
+            return _float(state.attributes.get(RADIATORS_POWER_ATTRIBUTE)) or 0.0
+        return _float(state.state) or 0.0
+
+    def _house_load(self) -> float | None:
+        """Grid power without the battery: the Zendure follows the meter and
+        would hide the water heater's jump from the grid power alone."""
+        grid = self._value(CONF_GRID_POWER)
+        if grid is None:
+            return None
+        return grid - ((self._value(CONF_BATTERY_IN) or 0.0) - (self._value(CONF_BATTERY_OUT) or 0.0))
 
     def build_snapshot(self, now: datetime) -> Snapshot:
         settings = self.settings()
@@ -299,14 +313,14 @@ class Controller:
         if new is None or new.state != STATE_ON or (old is not None and old.state == STATE_ON):
             self._boiler_heating = None
             return
-        before = self._value(CONF_GRID_POWER)
+        before = self._house_load()
         if before is None:
             return
 
         @callback
         def _measure(_now: datetime) -> None:
             self._cancel_jump = None
-            after = self._value(CONF_GRID_POWER)
+            after = self._house_load()
             if after is None or self._on(CONF_BOILER_SWITCH) is not True:
                 return
             expected = self.settings().boiler_power
@@ -327,6 +341,12 @@ class Controller:
     # --- One decision ----------------------------------------------------------
 
     async def async_run(self) -> None:
+        # The minute tick and the input debouncer must not interleave: each run
+        # reads and writes the engine memory.
+        async with self._lock:
+            await self._async_run()
+
+    async def _async_run(self) -> None:
         now = dt_util.now()
         try:
             snap = self.build_snapshot(now)
@@ -393,6 +413,10 @@ class Controller:
 
     async def _handle_alerts(self, d: Decision) -> None:
         current = {a.value for a in d.alerts}
+        if self.advisory:
+            # The old automations drive the battery: a charge Helm only advises
+            # is not expected to start.
+            current.discard(Alert.CHARGE_NOT_STARTED.value)
         for alert in current - self._alerts:
             text = ALERT_TEXT.get(Alert(alert), alert)
             persistent_notification.async_create(
@@ -415,7 +439,11 @@ class Controller:
     async def _call(self, domain: str, service: str, entity_id: str, **data: Any) -> None:
         try:
             await self.hass.services.async_call(
-                domain, service, {"entity_id": entity_id, **data}, blocking=True
+                domain,
+                service,
+                {"entity_id": entity_id, **data},
+                blocking=True,
+                context=Context(parent_id=self._parent_id),
             )
             self.actions.appendleft(
                 {"time": dt_util.now().isoformat(timespec="seconds"), "call": f"{domain}.{service}",

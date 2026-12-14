@@ -115,20 +115,33 @@ def test_day_before_an_unpublished_colour_still_cycles():
 # --- R10: efficient discharge and peak shaving ----------------------------------
 
 
-def test_small_draw_does_not_discharge_on_a_blue_day():
+def test_small_draw_stops_the_discharge_once_it_lasts():
     t = tempo(d20261214=BLUE, d20261215=BLUE)
     d = run(at(2026, 12, 14, 15), tariff=t, grid=200)
+    assert d.battery.rule is Rule.R4_SOLAR_CYCLE  # not for one reading
+    d = run(at(2026, 12, 14, 15, 5), tariff=t, grid=200, mem=d.memory)
     assert d.battery.mode is BatteryMode.SMART_CHARGE_ONLY
     assert d.battery.rule is Rule.R10_LOW_DEMAND
+
+
+def test_short_spikes_do_not_flip_the_battery_mode():
+    t = tempo(d20261214=BLUE, d20261215=BLUE)
+    d = run(at(2026, 12, 14, 15), tariff=t, grid=200)
+    d = run(at(2026, 12, 14, 15, 5), tariff=t, grid=200, mem=d.memory)
+    assert d.battery.rule is Rule.R10_LOW_DEMAND
+    d = run(at(2026, 12, 14, 15, 6), tariff=t, grid=2000, mem=d.memory)  # kettle
+    assert d.battery.rule is Rule.R10_LOW_DEMAND
+    d = run(at(2026, 12, 14, 15, 8), tariff=t, grid=200, mem=d.memory)
+    d = run(at(2026, 12, 14, 15, 12), tariff=t, grid=2000, mem=d.memory)
+    assert d.battery.rule is Rule.R10_LOW_DEMAND  # the spike timer restarted
 
 
 def test_discharge_keeps_going_inside_the_hysteresis():
     t = tempo(d20261214=BLUE, d20261215=BLUE)
     # Battery covers 300 W of a 300 W demand: still above 400 - 150.
     d = run(at(2026, 12, 14, 15), tariff=t, grid=0, battery_power=-300)
+    d = run(at(2026, 12, 14, 15, 10), tariff=t, grid=0, battery_power=-300, mem=d.memory)
     assert d.battery.rule is Rule.R4_SOLAR_CYCLE
-    d2 = run(at(2026, 12, 14, 15, 1), tariff=t, grid=0, battery_power=-200, mem=d.memory)
-    assert d2.battery.rule is Rule.R10_LOW_DEMAND
 
 
 def test_red_peak_ignores_the_low_demand_gate():

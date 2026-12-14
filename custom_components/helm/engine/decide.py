@@ -247,7 +247,7 @@ def decide_battery_peak(
                 soc_min=lo,
                 soc_max=hi,
             ),
-            replace(mem, priority_discharge_active=True),
+            replace(mem, priority_discharge_active=True, priority_discharge_pending_since=None),
         )
 
     tonight = next_offpeak_slot(slots, now)
@@ -281,11 +281,16 @@ def decide_battery_peak(
     if settings.priority_discharge_w > 0 and snap.grid_power is not None:
         demand = snap.grid_power - snap.battery.power
         active = mem.priority_discharge_active
-        if active and demand < settings.priority_discharge_w - settings.priority_discharge_hysteresis_w:
-            active = False
-        elif not active and demand >= settings.priority_discharge_w:
-            active = True
-        mem = replace(mem, priority_discharge_active=active)
+        if active:
+            wanted = demand >= settings.priority_discharge_w - settings.priority_discharge_hysteresis_w
+        else:
+            wanted = demand >= settings.priority_discharge_w
+        pending = None
+        if wanted != active:
+            pending = mem.priority_discharge_pending_since or now
+            if _minutes(now - pending) >= settings.priority_discharge_confirm_min:
+                active, pending = wanted, None
+        mem = replace(mem, priority_discharge_active=active, priority_discharge_pending_since=pending)
         if not active:
             return (
                 _order(

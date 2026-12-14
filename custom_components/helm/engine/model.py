@@ -75,6 +75,9 @@ class Settings:
     # (0 disables). Losses are ~33 W fixed + 2.6 %: high power discharge pays.
     priority_discharge_w: float = 400.0
     priority_discharge_hysteresis_w: float = 150.0
+    # The demand must stay across the threshold this long before the mode
+    # changes: every change is a write to the Zendure.
+    priority_discharge_confirm_min: float = 5.0
     # Boiler (water heater on a relay)
     boiler_power: float = 1200.0
     boiler_night_start: float = 22.25  # 22:15
@@ -152,6 +155,7 @@ class Memory:
     charging_since: datetime | None = None
     peak_shave_until: datetime | None = None
     priority_discharge_active: bool = True
+    priority_discharge_pending_since: datetime | None = None
     # Boiler on solar
     boiler_solar_on: bool = False
     boiler_surplus_since: datetime | None = None

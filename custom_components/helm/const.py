@@ -65,10 +65,10 @@ DEFAULT_INPUTS: dict[str, str] = {
     CONF_VMC_SWITCH: "switch.sonoff_100242908f_1",
     CONF_VMC_TEMPERATURE: "sensor.lanyard_mini_hygrometer_2150_temperature",
     CONF_VMC_MANUAL: "input_boolean.vmc_heater_manual_mode",
-    CONF_RADIATORS_POWER: "sensor.radiator_orchestrator_radiators_budget",
+    CONF_RADIATORS_POWER: "sensor.radiators_power",
 }
 
-# Radiator Orchestrator publishes the radiators' draw as an attribute of its budget sensor.
+# If the radiators power entity is Radiator Orchestrator's budget sensor, its draw is this attribute.
 RADIATORS_POWER_ATTRIBUTE = "radiators_power_w"
 
 # --- Settings (options) -----------------------------------------------------------

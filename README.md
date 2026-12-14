@@ -82,6 +82,20 @@ Le logbook et l'historique gardent ainsi la trace de chaque choix.
    « VMC heater – solar surplus control », puis éteindre le mode conseil.
 7. Installer l'automatisation de repli ([docs/repli.md](docs/repli.md)).
 
+## Cohabitation avec Radiator Orchestrator
+
+Tant qu'Orchestrator n'est pas adapté (étape 4 de l'ADR), les deux intégrations ne se lisent pas :
+
+- Orchestrator garde sa propre limite (5,2 kW jour et nuit), sa coupure de surcharge et
+  sa soustraction de la charge batterie. Les capteurs publiés par Helm pour les radiateurs
+  sont seulement informatifs.
+- Helm lit la puissance des radiateurs sur `sensor.radiators_power`, le même capteur
+  qu'Orchestrator.
+- Les deux lisent les mêmes capteurs Jour Tempo.
+- En mode pilotage, régler la limite de nuit de Helm sur 5 200 W tant qu'Orchestrator
+  coupe les radiateurs au-delà. Sinon, Helm laisse charger la batterie ou n'écrête qu'à
+  partir de 6 kW, alors qu'Orchestrator coupe dès 5,2 kW.
+
 ## Tests
 
 ```bash
@@ -96,8 +110,10 @@ La CI GitHub lance les deux suites, hassfest et la validation HACS.
 
 - **R10 « décharge au-delà de 400 W »** : hors heure pleine chère, la batterie passe en
   `smart_charge_only` quand la maison tirerait moins de 400 W. Elle repasse en
-  `smart_matching` au-dessus de 400 W, avec une hystérésis de 150 W. Les jours rouges, elle
-  décharge toujours. Mettre le réglage à 0 désactive ce seuil.
+  `smart_matching` au-dessus de 400 W, avec une hystérésis de 150 W. Le changement n'a lieu
+  qu'après 5 min de suite de l'autre côté du seuil : chaque changement de mode est une
+  écriture dans la Zendure. Les jours rouges, elle décharge toujours. Mettre le réglage à 0
+  désactive ce seuil.
 - **R5** ne s'applique que si la couleur de demain est publiée. Une couleur seulement
   supposée rouge ne fait pas garder le solaire.
 - **Chauffage VMC** : Helm ne le pilote qu'en heures pleines, sur surplus (comme

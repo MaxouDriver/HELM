@@ -1,8 +1,10 @@
 """Set up Helm on a fake house: advisory mode logs, driving mode writes."""
 
+from datetime import timedelta
+
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from pytest_homeassistant_custom_component.common import async_mock_service
+from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
 
 from custom_components.helm.const import DEFAULT_INPUTS, DOMAIN
 
@@ -24,7 +26,7 @@ HOUSE = {
     "switch.sonoff_100242908f_1": ("off", {}),
     "sensor.lanyard_mini_hygrometer_2150_temperature": ("18.3", {}),
     "input_boolean.vmc_heater_manual_mode": ("off", {}),
-    "sensor.radiator_orchestrator_radiators_budget": ("3500", {"radiators_power_w": 0}),
+    "sensor.radiators_power": ("0", {}),
 }
 
 
@@ -66,4 +68,21 @@ async def test_driving_mode_applies_the_orders(hass: HomeAssistant, freezer) -> 
     )
     await hass.async_block_till_done()
     assert [c.data["option"] for c in select_calls] == ["quick_charge"]
+    # Like an automation's: the VMC manual-mode tracker must not take it for a person.
+    assert select_calls[0].context.parent_id is not None
     assert [c.data["entity_id"] for c in switch_calls] == ["switch.shellyplus1_d8132ad2cc5c"]
+
+
+async def test_water_heater_jump_is_read_without_the_battery(hass: HomeAssistant, freezer) -> None:
+    """The Zendure follows the meter: the jump shows in the battery, not the grid."""
+    entry = await _setup(hass, freezer)
+    hass.states.async_set("sensor.zendure_solarflow_2400_ac_grid_input_power", "1200")
+    hass.states.async_set("switch.shellyplus1_d8132ad2cc5c", "on")
+    await hass.async_block_till_done()
+    # 20 s later: grid unchanged, the battery charges 1200 W less.
+    hass.states.async_set("sensor.zendure_solarflow_2400_ac_grid_input_power", "0")
+    freezer.tick(timedelta(seconds=25))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert entry.runtime_data._boiler_heating is True
+    assert entry.runtime_data._boiler_power == 1200
