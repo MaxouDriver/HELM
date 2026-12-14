@@ -1,6 +1,6 @@
 """The single controller: reads Home Assistant, runs the engine, applies orders.
 
-Only this class talks to the battery, the water heater and the VMC heater.
+Only this class talks to the battery and the water heater.
 Entities never decide anything: sensors show what the controller computed,
 the advisory switch says whether orders are applied or only logged.
 """
@@ -55,9 +55,6 @@ from .const import (
     CONF_TEMPO_AFTER_TOMORROW_RED,
     CONF_TEMPO_TODAY,
     CONF_TEMPO_TOMORROW,
-    CONF_VMC_MANUAL,
-    CONF_VMC_SWITCH,
-    CONF_VMC_TEMPERATURE,
     DEBOUNCE_SECONDS,
     DOMAIN,
     EVENT_DECISION,
@@ -82,7 +79,6 @@ from .engine import (
     TempoColor,
     TempoPrices,
     TempoTariff,
-    VmcInput,
     decide,
     heating_from_jump,
     hot_water_liters,
@@ -143,8 +139,8 @@ class Controller:
         self._unsubs: list[CALLBACK_TYPE] = []
         self._cancel_jump: CALLBACK_TYPE | None = None
         self._lock = asyncio.Lock()
-        # Writes carry a parent context, as automations' do: the VMC heater's
-        # manual-mode tracker takes a write without parent for a person.
+        # Writes carry a parent context, as automations' do: a manual-mode
+        # tracker takes a write without parent for a person.
         self._parent_id = ulid_now()
         self._debouncer = Debouncer(
             hass, LOGGER, cooldown=DEBOUNCE_SECONDS, immediate=False, function=self.async_run
@@ -252,21 +248,12 @@ class Controller:
                 temp_top=self._value(CONF_BOILER_TEMP_TOP),
                 temp_bottom=self._value(CONF_BOILER_TEMP_BOTTOM),
             )
-        vmc = None
-        vmc_relay = self._on(CONF_VMC_SWITCH)
-        if vmc_relay is not None:
-            vmc = VmcInput(
-                relay_on=vmc_relay,
-                temperature=self._value(CONF_VMC_TEMPERATURE),
-                manual=bool(self._on(CONF_VMC_MANUAL)),
-            )
         return Snapshot(
             now=now,
             battery=battery,
             grid_power=self._value(CONF_GRID_POWER),
             solar_power=self._value(CONF_SOLAR_POWER),
             boiler=boiler,
-            vmc=vmc,
             radiators_power=self._radiators_power(),
             radiators_absorbable=self._value(CONF_RADIATORS_ABSORBABLE) or 0.0,
             solar_radiation=self._value(CONF_SOLAR_RADIATION),
@@ -382,7 +369,7 @@ class Controller:
 
     def _record(self, previous: Decision | None, d: Decision, now: datetime) -> None:
         def key(x: Decision) -> tuple:
-            return (x.battery.mode, x.battery.rule, x.boiler.on, x.vmc.on)
+            return (x.battery.mode, x.battery.rule, x.boiler.on)
 
         if previous is not None and key(previous) == key(d):
             return
@@ -393,7 +380,6 @@ class Controller:
             "reason": d.battery.reason,
             "water_heater": d.boiler.on,
             "water_heater_reason": d.boiler.reason,
-            "vmc_heater": d.vmc.on,
             "soc": d.details.get("soc"),
             "grid_power": d.details.get("grid_power"),
             "slot": d.details.get("slot"),
@@ -402,13 +388,12 @@ class Controller:
         self.history.appendleft(entry)
         self.hass.bus.async_fire(EVENT_DECISION, entry)
         LOGGER.info(
-            "Helm%s: battery %s (%s: %s), water heater %s, VMC heater %s",
+            "Helm%s: battery %s (%s: %s), water heater %s",
             " [advisory]" if self.advisory else "",
             entry["battery"],
             entry["rule"],
             entry["reason"],
             entry["water_heater"],
-            entry["vmc_heater"],
         )
 
     async def _handle_alerts(self, d: Decision) -> None:
@@ -474,7 +459,6 @@ class Controller:
         if mode is not None and mode.state not in BAD_STATES and mode.state != order.mode.value:
             await self._call("select", "select_option", mode.entity_id, option=order.mode.value)
         await self._set_switch(CONF_BOILER_SWITCH, d.boiler.on)
-        await self._set_switch(CONF_VMC_SWITCH, d.vmc.on)
 
     # --- For entities and diagnostics ------------------------------------------------
 

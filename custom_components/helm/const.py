@@ -36,9 +36,6 @@ CONF_BATTERY_SOC_MAX = "battery_soc_max_number"
 CONF_BOILER_SWITCH = "boiler_switch"
 CONF_BOILER_TEMP_TOP = "boiler_temp_top"
 CONF_BOILER_TEMP_BOTTOM = "boiler_temp_bottom"
-CONF_VMC_SWITCH = "vmc_switch"
-CONF_VMC_TEMPERATURE = "vmc_temperature"
-CONF_VMC_MANUAL = "vmc_manual"
 CONF_RADIATORS_POWER = "radiators_power"
 CONF_RADIATORS_ABSORBABLE = "radiators_absorbable"
 CONF_NOTIFY = "notify_service"
@@ -62,9 +59,6 @@ DEFAULT_INPUTS: dict[str, str] = {
     CONF_BATTERY_SOC_MIN: "number.zendure_solarflow_2400_ac_lower_soc_limit",
     CONF_BATTERY_SOC_MAX: "number.zendure_solarflow_2400_ac_upper_soc_limit",
     CONF_BOILER_SWITCH: "switch.shellyplus1_d8132ad2cc5c",
-    CONF_VMC_SWITCH: "switch.sonoff_100242908f_1",
-    CONF_VMC_TEMPERATURE: "sensor.lanyard_mini_hygrometer_2150_temperature",
-    CONF_VMC_MANUAL: "input_boolean.vmc_heater_manual_mode",
     CONF_RADIATORS_POWER: "sensor.radiators_power",
 }
 
@@ -85,9 +79,6 @@ NUMBER_OPTIONS: dict[str, tuple[float, float, float, str]] = {
     "night_power_limit": (1000, 12000, 100, "W"),
     "priority_discharge_w": (0, 1500, 50, "W"),
     "boiler_power": (500, 3000, 50, "W"),
-    "vmc_power": (100, 2000, 50, "W"),
-    "vmc_on_below": (15, 25, 0.5, "°C"),
-    "vmc_off_above": (15, 26, 0.5, "°C"),
 }
 BOOL_OPTIONS = ("expensive_wide_range",)
 CONF_BOILER_VOLUME = "boiler_volume"

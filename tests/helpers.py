@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from engine import BatteryInput, BoilerInput, Settings, Snapshot, TempoColor, TempoTariff, VmcInput
+from engine import BatteryInput, BoilerInput, Settings, Snapshot, TempoColor, TempoTariff
 
 PARIS = ZoneInfo("Europe/Paris")
 S = Settings()
@@ -20,20 +20,15 @@ def tempo(**days):
     return TempoTariff(colors)
 
 
-def snap(now, soc=50.0, grid=300.0, battery_power=0.0, boiler=None, vmc=None, **kw):
+def snap(now, soc=50.0, grid=300.0, battery_power=0.0, boiler=None, **kw):
     return Snapshot(
         now=now,
         battery=BatteryInput(soc=soc, power=battery_power),
         grid_power=grid,
         boiler=boiler,
-        vmc=vmc,
         **kw,
     )
 
 
 def boiler(on=False, heating=None):
     return BoilerInput(relay_on=on, heating=heating)
-
-
-def vmc(on=False, temp=19.0, manual=False):
-    return VmcInput(relay_on=on, temperature=temp, manual=manual)

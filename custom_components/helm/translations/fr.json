@@ -24,9 +24,6 @@
           "boiler_switch": "Relais du ballon",
           "boiler_temp_top": "Température du ballon (haut)",
           "boiler_temp_bottom": "Température du ballon (bas)",
-          "vmc_switch": "Relais du chauffage VMC",
-          "vmc_temperature": "Température de la pièce chauffée par la VMC",
-          "vmc_manual": "Mode manuel du chauffage VMC",
           "radiators_power": "Puissance des radiateurs (Radiator Orchestrator)",
           "radiators_absorbable": "Puissance solaire absorbable par les radiateurs",
           "notify_service": "Service de notification des alertes (ex. notify.mobile_app_x)"
@@ -61,9 +58,6 @@
           "boiler_switch": "Relais du ballon",
           "boiler_temp_top": "Température du ballon (haut)",
           "boiler_temp_bottom": "Température du ballon (bas)",
-          "vmc_switch": "Relais du chauffage VMC",
-          "vmc_temperature": "Température de la pièce chauffée par la VMC",
-          "vmc_manual": "Mode manuel du chauffage VMC",
           "radiators_power": "Puissance des radiateurs (Radiator Orchestrator)",
           "radiators_absorbable": "Puissance solaire absorbable par les radiateurs",
           "notify_service": "Service de notification des alertes (ex. notify.mobile_app_x)"
@@ -83,9 +77,6 @@
           "night_power_limit": "Limite de puissance la nuit",
           "priority_discharge_w": "Décharger seulement au-delà de ce tirage (0 = toujours)",
           "boiler_power": "Puissance du ballon",
-          "vmc_power": "Puissance du chauffage VMC",
-          "vmc_on_below": "Chauffage VMC allumé sous",
-          "vmc_off_above": "Chauffage VMC coupé au-dessus de",
           "expensive_wide_range": "Plage 5-100 % les jours chers (une fois validée)",
           "boiler_volume": "Volume du ballon",
           "hot_water_alert_liters": "Alerte sous ce volume d'eau à 40 °C",
@@ -118,14 +109,6 @@
       },
       "water_heater": {
         "name": "Ballon",
-        "state": {
-          "on": "Allumé",
-          "off": "Éteint",
-          "unchanged": "Inchangé"
-        }
-      },
-      "vmc_heater": {
-        "name": "Chauffage VMC",
         "state": {
           "on": "Allumé",
           "off": "Éteint",

@@ -20,7 +20,6 @@ from .model import (
     Rule,
     Settings,
     Snapshot,
-    VmcInput,
 )
 from .tariff import (
     TEMPO_PRICES_2026_08,
@@ -52,7 +51,6 @@ __all__ = [
     "TempoColor",
     "TempoPrices",
     "TempoTariff",
-    "VmcInput",
     "decide",
     "heating_from_jump",
     "hot_water_liters",

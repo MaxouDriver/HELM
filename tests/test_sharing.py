@@ -1,11 +1,11 @@
-"""Surplus sharing, power budget, water heater and VMC heater."""
+"""Surplus sharing, power budget and water heater."""
 
 from datetime import timedelta
 
 import pytest
 from engine import TEMPO_PRICES_2026_08 as P
 from engine import BatteryMode, Rule, decide, heating_from_jump, hot_water_liters, solar_threshold
-from helpers import BLUE, RED, S, at, boiler, snap, tempo, vmc
+from helpers import BLUE, RED, S, at, boiler, snap, tempo
 
 BLUE_DAYS = tempo(d20261214=BLUE, d20261215=BLUE, d20270414=BLUE, d20270415=BLUE)
 RED_MONDAY = tempo(d20261206=BLUE, d20261207=RED, d20261208=BLUE)
@@ -142,34 +142,11 @@ def test_full_50_l_tank_gives_about_100_l_at_40_degrees():
     assert hot_water_liters(50, None, None) is None
 
 
-# --- VMC heater -------------------------------------------------------------------
+# --- VMC heater: Radiator Orchestrator's, not Helm's ------------------------------
 
 
-def test_vmc_heater_runs_on_steady_surplus_when_the_room_is_cool():
-    t0 = at(2026, 12, 14, 12)
-    d = run(t0, grid=-700, soc=90, vmc=vmc(temp=19))
-    assert d.vmc.on is False
-    d = run(t0 + timedelta(minutes=5), grid=-700, soc=90, vmc=vmc(temp=19), mem=d.memory)
-    assert d.vmc.on is True
-
-
-def test_vmc_heater_stops_when_the_room_is_warm():
-    t0 = at(2026, 12, 14, 12)
-    d = run(t0, grid=-700, soc=90, vmc=vmc(temp=19))
-    d = run(t0 + timedelta(minutes=5), grid=-700, soc=90, vmc=vmc(temp=19), mem=d.memory)
-    d = run(t0 + timedelta(minutes=20), grid=-100, soc=90, vmc=vmc(on=True, temp=21.6), mem=d.memory)
-    assert d.vmc.on is False
-
-
-def test_vmc_heater_in_manual_mode_is_left_alone():
-    d = run(at(2026, 12, 14, 12), grid=-700, vmc=vmc(on=True, manual=True))
-    assert d.vmc.on is None
-
-
-def test_vmc_heater_comes_before_the_battery():
-    t0 = at(2026, 12, 14, 12)
-    d = run(t0, grid=0, battery_power=900, soc=50, vmc=vmc(temp=19))
-    d = run(t0 + timedelta(minutes=5), grid=0, battery_power=900, soc=50, vmc=vmc(temp=19), mem=d.memory)
-    assert d.vmc.on is True
-    assert d.allocation.vmc == 600
-    assert d.allocation.battery == 300
+def test_a_heater_running_on_the_sun_is_not_surplus_for_the_water_heater():
+    # Orchestrator runs the 600 W VMC heater: the grid shows only what is left.
+    d = run(at(2026, 12, 14, 12), grid=-100, soc=100)
+    assert d.allocation.surplus == 100
+    assert not hasattr(d, "vmc")

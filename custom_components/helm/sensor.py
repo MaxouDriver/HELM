@@ -50,7 +50,6 @@ def _allocation_attrs(c: Controller) -> dict[str, Any]:
     a = c.decision.allocation
     return {
         "base_load": a.base_load,
-        "vmc_heater": a.vmc,
         "radiators": a.radiators_solar,
         "battery": a.battery,
         "water_heater": a.boiler,
@@ -93,14 +92,6 @@ SENSORS: tuple[HelmSensorDescription, ...] = (
             "threshold": c.decision.allocation.boiler_threshold,
             "last_heat": c.memory.boiler_last_heat,
         },
-    ),
-    HelmSensorDescription(
-        key="vmc_heater",
-        device_class=SensorDeviceClass.ENUM,
-        options=["on", "off", "unchanged"],
-        icon="mdi:radiator",
-        value=lambda c: _relay(c.decision.vmc.on),
-        attrs=lambda c: {"reason": c.decision.vmc.reason},
     ),
     HelmSensorDescription(
         key="radiators_solar",

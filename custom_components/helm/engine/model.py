@@ -87,14 +87,6 @@ class Settings:
     boiler_off_delay_min: float = 2.5
     boiler_min_off_min: float = 10.0
     radiation_max_variation: float = 0.25  # relative, over the on-delay window
-    # VMC heater (600 W on/off, same rank as the radiators)
-    vmc_power: float = 600.0
-    vmc_on_below: float = 21.0
-    vmc_off_above: float = 21.5
-    vmc_on_delay_min: float = 5.0
-    vmc_off_import_w: float = 300.0
-    vmc_off_delay_min: float = 5.0
-    vmc_min_off_min: float = 5.0
     # Peak / off-peak hours of the tariff (local wall clock)
     peak_start_hour: int = 6
     peak_end_hour: int = 22
@@ -126,20 +118,12 @@ class BoilerInput:
 
 
 @dataclass(frozen=True)
-class VmcInput:
-    relay_on: bool
-    temperature: float | None = None  # room the heater warms
-    manual: bool = False  # user forced it: Helm leaves the relay alone
-
-
-@dataclass(frozen=True)
 class Snapshot:
     now: datetime  # timezone-aware, local
     battery: BatteryInput
     grid_power: float | None
     solar_power: float | None = None
     boiler: BoilerInput | None = None
-    vmc: VmcInput | None = None
     radiators_power: float = 0.0  # W drawn now by the radiators
     radiators_absorbable: float = 0.0  # W Orchestrator could take from the sun now
     solar_radiation: float | None = None  # W/m², to check the sky is steady
@@ -165,11 +149,6 @@ class Memory:
     boiler_off_since: datetime | None = None
     boiler_full_until: datetime | None = None
     boiler_last_heat: str | None = None  # "night" or "solar"
-    # VMC heater
-    vmc_solar_on: bool = False
-    vmc_surplus_since: datetime | None = None
-    vmc_import_since: datetime | None = None
-    vmc_off_since: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -195,7 +174,6 @@ class Allocation:
 
     surplus: float  # W of sun left after the uncontrollable loads
     base_load: float
-    vmc: float
     radiators_solar: float  # published for Radiator Orchestrator
     battery: float
     boiler: float  # surplus left for the boiler (before its threshold)
@@ -208,7 +186,6 @@ class Allocation:
 class Decision:
     battery: BatteryOrder
     boiler: RelayOrder
-    vmc: RelayOrder
     allocation: Allocation
     alerts: tuple[Alert, ...]
     memory: Memory

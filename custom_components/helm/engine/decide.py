@@ -2,9 +2,10 @@
 
 Order of work, as decided in ADR-001:
 1. Measure the solar surplus left after the loads Helm does not control.
-2. Share it: radiators and VMC heater first (in heating season), then the
-   battery, then the water heater.
-3. Decide each device (VMC heater, water heater, battery).
+2. Share it: heating first (in heating season), then the battery, then the
+   water heater. Radiator Orchestrator steers the heating, the VMC heater
+   included: its draw is a load Helm does not control.
+3. Decide each device (water heater, battery).
 4. Share the power limit (5.2 kW by day, 6 kW at night): battery and water
    heater first, the radiators get what is left.
 
@@ -56,10 +57,6 @@ def boiler_load_now(snap: Snapshot, settings: Settings) -> float:
     return b.power or settings.boiler_power
 
 
-def vmc_load_now(snap: Snapshot, settings: Settings) -> float:
-    return settings.vmc_power if snap.vmc is not None and snap.vmc.relay_on else 0.0
-
-
 def solar_surplus(snap: Snapshot, settings: Settings) -> float:
     """Sun left once the loads Helm does not steer are served (W, >= 0).
 
@@ -72,7 +69,6 @@ def solar_surplus(snap: Snapshot, settings: Settings) -> float:
         -snap.grid_power
         + snap.battery.power
         + boiler_load_now(snap, settings)
-        + vmc_load_now(snap, settings)
         + snap.radiators_power
     )
     return max(0.0, total)
@@ -86,7 +82,6 @@ def base_load(snap: Snapshot, settings: Settings) -> float:
         snap.grid_power
         - snap.battery.power
         - boiler_load_now(snap, settings)
-        - vmc_load_now(snap, settings)
         - snap.radiators_power
     )
     if snap.solar_power is not None:
@@ -108,51 +103,6 @@ def is_expensive_peak(slot: PriceSlot | None, slots: list[PriceSlot], snap: Snap
     return grid_charge_pays(
         cheapest, slot.price, snap.battery.round_trip_efficiency, settings.wear_cost, settings.min_margin
     )
-
-
-# --- VMC heater -----------------------------------------------------------------
-
-
-def decide_vmc(
-    snap: Snapshot, settings: Settings, mem: Memory, surplus: float, peak: bool
-) -> tuple[RelayOrder, Memory]:
-    vmc = snap.vmc
-    now = snap.now
-    if vmc is None:
-        return RelayOrder(None, "not configured"), mem
-    if vmc.manual:
-        return RelayOrder(None, "manual mode"), replace(mem, vmc_solar_on=vmc.relay_on)
-    if not peak:
-        # Off-peak: Helm only uses the VMC heater on solar surplus.
-        mem = replace(mem, vmc_solar_on=False, vmc_surplus_since=None, vmc_import_since=None)
-        return RelayOrder(False if vmc.relay_on else None, "off-peak: solar only"), mem
-    temp = vmc.temperature
-    if temp is None:
-        mem = replace(mem, vmc_solar_on=False, vmc_surplus_since=None)
-        return RelayOrder(False, "no room temperature"), mem
-
-    if mem.vmc_solar_on:
-        if temp >= settings.vmc_off_above:
-            mem = replace(mem, vmc_solar_on=False, vmc_off_since=now, vmc_import_since=None)
-            return RelayOrder(False, f"room warm ({temp:.1f}°C)"), mem
-        if snap.grid_power is not None and snap.grid_power > settings.vmc_off_import_w:
-            since = mem.vmc_import_since or now
-            if _minutes(now - since) >= settings.vmc_off_delay_min:
-                mem = replace(mem, vmc_solar_on=False, vmc_off_since=now, vmc_import_since=None)
-                return RelayOrder(False, "surplus gone (importing)"), mem
-            return RelayOrder(True, "importing, waiting before cut"), replace(mem, vmc_import_since=since)
-        return RelayOrder(True, "solar surplus"), replace(mem, vmc_import_since=None)
-
-    if temp >= settings.vmc_on_below:
-        return RelayOrder(False, f"room warm enough ({temp:.1f}°C)"), replace(mem, vmc_surplus_since=None)
-    if mem.vmc_off_since and _minutes(now - mem.vmc_off_since) < settings.vmc_min_off_min:
-        return RelayOrder(False, "rest after switch-off"), mem
-    if surplus >= settings.vmc_power:
-        since = mem.vmc_surplus_since or now
-        if _minutes(now - since) >= settings.vmc_on_delay_min:
-            return RelayOrder(True, "solar surplus"), replace(mem, vmc_solar_on=True, vmc_surplus_since=None)
-        return RelayOrder(False, "surplus, waiting for it to last"), replace(mem, vmc_surplus_since=since)
-    return RelayOrder(False, "no surplus"), replace(mem, vmc_surplus_since=None)
 
 
 # --- Battery --------------------------------------------------------------------
@@ -317,8 +267,8 @@ def apply_power_limit(
 ) -> tuple[BatteryOrder, Memory]:
     """R10 peak shaving, and the shift of the grid charge (arbiter).
 
-    ``committed_load`` is the base load plus the water heater and VMC heater
-    the decision keeps on: the battery charge comes after them, the radiators
+    ``committed_load`` is the base load plus the water heater the decision
+    keeps on: the battery charge comes after them, the radiators
     after the battery.
     """
     now = snap.now
@@ -367,12 +317,9 @@ def decide(snap: Snapshot, tariff: TariffProvider, settings: Settings, mem: Memo
     peak = slot.peak
     expensive_now = is_expensive_peak(slot, slots, snap, settings)
 
-    # 1-2. Surplus and its sharing (VMC and radiators first).
+    # 1-2. Surplus and its sharing (heating first).
     surplus = solar_surplus(snap, settings)
-    vmc_order, mem = decide_vmc(snap, settings, mem, surplus, peak)
-    vmc_on = vmc_order.on if vmc_order.on is not None else bool(snap.vmc and snap.vmc.relay_on)
-    vmc_share = min(surplus, settings.vmc_power) if vmc_on and peak else 0.0
-    left = surplus - vmc_share
+    left = surplus
     radiators_solar = min(max(0.0, snap.radiators_absorbable), left)
     left -= radiators_solar
     battery_share = min(battery_absorbable(snap, settings), left)
@@ -391,14 +338,13 @@ def decide(snap: Snapshot, tariff: TariffProvider, settings: Settings, mem: Memo
     else:
         battery_order, mem = decide_battery_offpeak(snap, settings, mem, slot, slots)
 
-    # 4. Power limit: base + water heater + VMC, then battery, then radiators.
+    # 4. Power limit: base + water heater, then battery, then radiators.
     base = base_load(snap, settings)
     heater_heats = snap.boiler is None or snap.boiler.heating is not False
     boiler_draw = (snap.boiler.power if snap.boiler and snap.boiler.power else settings.boiler_power) if (
         boiler_on and heater_heats
     ) else 0.0
-    vmc_draw = settings.vmc_power if vmc_on else 0.0
-    committed = base + boiler_draw + vmc_draw
+    committed = base + boiler_draw
     battery_order, mem = apply_power_limit(snap, settings, mem, battery_order, committed)
     battery_draw = settings.charge_power if battery_order.mode is BatteryMode.QUICK_CHARGE else 0.0
     limit = settings.power_limit(now)
@@ -417,7 +363,6 @@ def decide(snap: Snapshot, tariff: TariffProvider, settings: Settings, mem: Memo
     allocation = Allocation(
         surplus=round(surplus),
         base_load=round(base),
-        vmc=round(vmc_share),
         radiators_solar=round(radiators_solar),
         battery=round(battery_share),
         boiler=round(left),
@@ -436,7 +381,6 @@ def decide(snap: Snapshot, tariff: TariffProvider, settings: Settings, mem: Memo
     return Decision(
         battery=battery_order,
         boiler=boiler_order,
-        vmc=vmc_order,
         allocation=allocation,
         alerts=tuple(dict.fromkeys(alerts)),
         memory=mem,

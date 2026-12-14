@@ -24,9 +24,6 @@
           "boiler_switch": "Water heater relay",
           "boiler_temp_top": "Water heater temperature (top)",
           "boiler_temp_bottom": "Water heater temperature (bottom)",
-          "vmc_switch": "VMC heater relay",
-          "vmc_temperature": "Room temperature for the VMC heater",
-          "vmc_manual": "VMC heater manual mode",
           "radiators_power": "Radiators power (Radiator Orchestrator)",
           "radiators_absorbable": "Solar power the radiators can absorb",
           "notify_service": "Notify service for alerts (e.g. notify.mobile_app_x)"
@@ -61,9 +58,6 @@
           "boiler_switch": "Water heater relay",
           "boiler_temp_top": "Water heater temperature (top)",
           "boiler_temp_bottom": "Water heater temperature (bottom)",
-          "vmc_switch": "VMC heater relay",
-          "vmc_temperature": "Room temperature for the VMC heater",
-          "vmc_manual": "VMC heater manual mode",
           "radiators_power": "Radiators power (Radiator Orchestrator)",
           "radiators_absorbable": "Solar power the radiators can absorb",
           "notify_service": "Notify service for alerts (e.g. notify.mobile_app_x)"
@@ -83,9 +77,6 @@
           "night_power_limit": "Power limit at night",
           "priority_discharge_w": "Discharge only above this house draw (0 = always)",
           "boiler_power": "Water heater power",
-          "vmc_power": "VMC heater power",
-          "vmc_on_below": "VMC heater on below",
-          "vmc_off_above": "VMC heater off above",
           "expensive_wide_range": "Use 5-100 % on expensive days (once validated)",
           "boiler_volume": "Water heater volume",
           "hot_water_alert_liters": "Alert below this much water at 40 °C",
@@ -118,14 +109,6 @@
       },
       "water_heater": {
         "name": "Water heater",
-        "state": {
-          "on": "On",
-          "off": "Off",
-          "unchanged": "Unchanged"
-        }
-      },
-      "vmc_heater": {
-        "name": "VMC heater",
         "state": {
           "on": "On",
           "off": "Off",

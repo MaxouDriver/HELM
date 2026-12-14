@@ -1,4 +1,4 @@
-"""Helm: one arbiter for the battery, the water heater and the VMC heater (ADR-001)."""
+"""Helm: one arbiter for the battery, and the water heater (ADR-001)."""
 
 from __future__ import annotations
 
