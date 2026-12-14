@@ -1,0 +1,15 @@
+{
+  "domain": "helm",
+  "name": "Helm",
+  "after_dependencies": ["radiator_orchestrator"],
+  "codeowners": ["@MaxouDriver"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/MaxouDriver/helm",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/MaxouDriver/helm/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

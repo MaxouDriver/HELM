@@ -1,0 +1,110 @@
+# Helm
+
+Helm est un arbitre énergétique pour Home Assistant. Il pilote une batterie
+Zendure SolarFlow, le ballon d'eau chaude et le chauffage VMC avec le contrat
+EDF Tempo. Il répartit aussi le surplus solaire et la puissance disponible
+avec [Radiator Orchestrator](https://github.com/MaxouDriver/radiator-orchestrator).
+
+La décision et ses raisons sont dans l'ADR-001.
+
+## Principe
+
+```
+custom_components/helm/
+├── engine/          cœur pur : aucune dépendance à Home Assistant, testé
+│   ├── model.py     entrées, réglages, mémoire, décision
+│   ├── tariff.py    fournisseur de prix abstrait + Tempo
+│   ├── decide.py    surplus, batterie (R1-R10), limite de puissance
+│   └── boiler.py    ballon : nuit, solaire, indicateurs
+├── controller.py    lit les capteurs, appelle le moteur, applique les ordres
+├── sensor.py        ce que Helm veut et pourquoi
+└── switch.py        mode conseil
+```
+
+Le moteur reçoit un instantané : l'heure, les prix, le SOC, le compteur, le ballon, la
+VMC et les radiateurs. Il renvoie les ordres et la règle appliquée. Les règles
+parlent en prix, pas en couleurs : par exemple, R1 charge si « prix de nuit ÷
+rendement + usure + marge < prix maximal des heures pleines à venir ». Tempo
+n'est qu'un fournisseur de prix parmi d'autres.
+
+À chaque minute, et à chaque changement d'un capteur :
+
+1. surplus solaire = soleil restant une fois servies les charges que Helm ne pilote pas ;
+2. partage : radiateurs et chauffage VMC, puis batterie, puis ballon ;
+3. ordres : chauffage VMC, ballon, batterie ;
+4. limite de puissance (5,2 kW le jour, 6 kW la nuit) : d'abord le ballon et la batterie ; les radiateurs reçoivent le reste.
+
+## Règles
+
+| Règle | Statut | Où |
+|---|---|---|
+| R1 charge réseau avant une heure pleine chère (couleur inconnue → supposée rouge en semaine d'hiver) | v1 | `decide_battery_offpeak` |
+| R2 décharge en heure pleine chère, plage 5-100 % en option | v1 | `decide_battery_peak` |
+| R3 pas de charge réseau ni de décharge la nuit sinon | v1 | `decide_battery_offpeak` |
+| R4 cycle solaire quotidien en heures pleines | v1 | `decide_battery_peak` |
+| R5 la veille d'un jour cher annoncé, garder le solaire | v1 | `decide_battery_peak` |
+| R6 vider la nuit l'été pour faire de la place | v2 (prévision) | — |
+| R7 alerte si la charge n'a pas démarré 15 min après l'heure prévue | v1 | `decide` |
+| R8 grille de prix datée, alerte après six mois | v1 | `TempoTariff.warnings` |
+| R9 charge tardive, finie vers 5 h | v1 | `charge_start` |
+| R10 décharge efficace (> 400 W) et écrêtage des pointes | v1 | `decide_battery_peak`, `apply_power_limit` |
+| R11 chauffage VMC dans l'arbitre | v1 | `decide_vmc` |
+| R12 repli si Helm se tait | v1, côté HA | [docs/repli.md](docs/repli.md) |
+| Ballon sur surplus : seuil, 5 min stables, coupure après 2-3 min d'import, 10 min de repos | v1 | `decide_boiler` |
+| Cible de charge variable selon la prévision solaire | v2 | — |
+
+## Ce que Helm publie
+
+| Entité | Contenu |
+|---|---|
+| `sensor.helm_battery_mode` | mode voulu ; attributs : règle, raison, plage SOC, début de charge |
+| `sensor.helm_water_heater`, `sensor.helm_vmc_heater` | `on` / `off` / `unchanged`, avec la raison |
+| `sensor.helm_solar_power_for_the_radiators` | surplus attribué aux radiateurs (pour Orchestrator) |
+| `sensor.helm_radiators_power_budget` | budget de puissance des radiateurs (pour Orchestrator) |
+| `sensor.helm_solar_surplus` | surplus et partage complet en attributs |
+| `sensor.helm_alerts` | nombre d'alertes en cours et leur liste |
+| `sensor.helm_last_decision` | horodatage, historique des 20 derniers changements, dernières écritures |
+| `switch.helm_advisory_mode` | **mode conseil**, allumé par défaut |
+
+Chaque changement de décision est aussi émis comme évènement `helm_decision`.
+Le logbook et l'historique gardent ainsi la trace de chaque choix.
+
+## Installation et mise en route
+
+1. Ajouter le dépôt dans HACS (intégration personnalisée), installer, redémarrer.
+2. Ajouter l'intégration **Helm**. Les entités de l'ADR sont proposées par défaut.
+3. Laisser le **mode conseil** allumé : Helm calcule et journalise sans rien commander.
+   Les automatisations actuelles restent actives.
+4. Pendant deux semaines, comparer `sensor.helm_battery_mode` au comportement actuel.
+5. Côté Orchestrator, lire les deux capteurs publiés et activer
+   `switch.radiator_orchestrator_solar_priority`.
+6. Désactiver « Battery – Tempo red day plan », les automatisations solaires du ballon et
+   « VMC heater – solar surplus control », puis éteindre le mode conseil.
+7. Installer l'automatisation de repli ([docs/repli.md](docs/repli.md)).
+
+## Tests
+
+```bash
+uv venv -p 3.13 .venv && uv pip install -p .venv pytest pytest-homeassistant-custom-component
+.venv/bin/pytest -q                                   # moteur : un scénario par règle
+.venv/bin/pytest -q -c tests_ha/pytest.ini tests_ha   # intégration dans un Home Assistant de test
+```
+
+La CI GitHub lance les deux suites, hassfest et la validation HACS.
+
+## Choix d'interprétation à valider
+
+- **R10 « décharge au-delà de 400 W »** : hors heure pleine chère, la batterie passe en
+  `smart_charge_only` quand la maison tirerait moins de 400 W. Elle repasse en
+  `smart_matching` au-dessus de 400 W, avec une hystérésis de 150 W. Les jours rouges, elle
+  décharge toujours. Mettre le réglage à 0 désactive ce seuil.
+- **R5** ne s'applique que si la couleur de demain est publiée. Une couleur seulement
+  supposée rouge ne fait pas garder le solaire.
+- **Chauffage VMC** : Helm ne le pilote qu'en heures pleines, sur surplus (comme
+  l'automatisation actuelle). Il ne le touche pas en mode manuel.
+- **Ballon la nuit** : chauffe conservée de 22:15 à 04:30, comme aujourd'hui.
+  La réduction de la chauffe de nuit est prévue en v2.
+- **Puissance du ballon** : mesurée par le saut du compteur 20 s après la fermeture du
+  contacteur. Sans saut, le ballon est considéré plein jusqu'au soir.
+- **Surplus absorbable par les radiateurs** : Orchestrator ne le publie pas encore. Sans ce
+  capteur, Helm n'attribue pas de soleil aux radiateurs.

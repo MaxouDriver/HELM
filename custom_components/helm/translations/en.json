@@ -1,0 +1,160 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Helm",
+        "description": "Entities Helm reads and drives. Defaults match the installation of ADR-001.",
+        "data": {
+          "tempo_today": "Tempo colour today",
+          "tempo_tomorrow": "Tempo colour tomorrow",
+          "tempo_after_tomorrow_red": "Red day after tomorrow (J+2)",
+          "grid_power": "Grid power (+ import, - export)",
+          "solar_power": "Solar production power",
+          "solar_radiation": "Solar radiation (steady sky check)",
+          "battery_soc": "Battery state of charge",
+          "battery_input_power": "Battery AC input power",
+          "battery_output_power": "Battery AC output power",
+          "battery_usable_capacity": "Battery usable capacity (kWh)",
+          "battery_round_trip_efficiency": "Measured round-trip efficiency (AC)",
+          "battery_charge_efficiency": "Measured charge efficiency",
+          "battery_mode_select": "Battery operation mode",
+          "battery_charge_power_number": "Battery charge power limit",
+          "battery_soc_min_number": "Battery lower SOC limit",
+          "battery_soc_max_number": "Battery upper SOC limit",
+          "boiler_switch": "Water heater relay",
+          "boiler_temp_top": "Water heater temperature (top)",
+          "boiler_temp_bottom": "Water heater temperature (bottom)",
+          "vmc_switch": "VMC heater relay",
+          "vmc_temperature": "Room temperature for the VMC heater",
+          "vmc_manual": "VMC heater manual mode",
+          "radiators_power": "Radiators power (Radiator Orchestrator)",
+          "radiators_absorbable": "Solar power the radiators can absorb",
+          "notify_service": "Notify service for alerts (e.g. notify.mobile_app_x)"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Helm is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Entities",
+        "data": {
+          "tempo_today": "Tempo colour today",
+          "tempo_tomorrow": "Tempo colour tomorrow",
+          "tempo_after_tomorrow_red": "Red day after tomorrow (J+2)",
+          "grid_power": "Grid power (+ import, - export)",
+          "solar_power": "Solar production power",
+          "solar_radiation": "Solar radiation (steady sky check)",
+          "battery_soc": "Battery state of charge",
+          "battery_input_power": "Battery AC input power",
+          "battery_output_power": "Battery AC output power",
+          "battery_usable_capacity": "Battery usable capacity (kWh)",
+          "battery_round_trip_efficiency": "Measured round-trip efficiency (AC)",
+          "battery_charge_efficiency": "Measured charge efficiency",
+          "battery_mode_select": "Battery operation mode",
+          "battery_charge_power_number": "Battery charge power limit",
+          "battery_soc_min_number": "Battery lower SOC limit",
+          "battery_soc_max_number": "Battery upper SOC limit",
+          "boiler_switch": "Water heater relay",
+          "boiler_temp_top": "Water heater temperature (top)",
+          "boiler_temp_bottom": "Water heater temperature (bottom)",
+          "vmc_switch": "VMC heater relay",
+          "vmc_temperature": "Room temperature for the VMC heater",
+          "vmc_manual": "VMC heater manual mode",
+          "radiators_power": "Radiators power (Radiator Orchestrator)",
+          "radiators_absorbable": "Solar power the radiators can absorb",
+          "notify_service": "Notify service for alerts (e.g. notify.mobile_app_x)"
+        }
+      },
+      "settings": {
+        "title": "Settings",
+        "data": {
+          "wear_cost": "Battery wear cost",
+          "min_margin": "Minimum margin for a grid charge",
+          "boiler_margin": "Water heater solar margin",
+          "charge_target_soc": "Grid charge target",
+          "soc_min": "SOC range low",
+          "soc_max": "SOC range high",
+          "charge_power": "Grid charge power",
+          "day_power_limit": "Power limit by day",
+          "night_power_limit": "Power limit at night",
+          "priority_discharge_w": "Discharge only above this house draw (0 = always)",
+          "boiler_power": "Water heater power",
+          "vmc_power": "VMC heater power",
+          "vmc_on_below": "VMC heater on below",
+          "vmc_off_above": "VMC heater off above",
+          "expensive_wide_range": "Use 5-100 % on expensive days (once validated)",
+          "boiler_volume": "Water heater volume",
+          "hot_water_alert_liters": "Alert below this much water at 40 °C",
+          "prices_valid_from": "Price grid valid from",
+          "blue_hc": "Blue off-peak",
+          "blue_hp": "Blue peak",
+          "white_hc": "White off-peak",
+          "white_hp": "White peak",
+          "red_hc": "Red off-peak",
+          "red_hp": "Red peak"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery_mode": {
+        "name": "Battery mode",
+        "state": {
+          "quick_charge": "Grid charge",
+          "smart_matching": "Follow the meter",
+          "smart_charge_only": "Charge only"
+        }
+      },
+      "battery_rule": {
+        "name": "Battery rule"
+      },
+      "charge_start": {
+        "name": "Grid charge start"
+      },
+      "water_heater": {
+        "name": "Water heater",
+        "state": {
+          "on": "On",
+          "off": "Off",
+          "unchanged": "Unchanged"
+        }
+      },
+      "vmc_heater": {
+        "name": "VMC heater",
+        "state": {
+          "on": "On",
+          "off": "Off",
+          "unchanged": "Unchanged"
+        }
+      },
+      "radiators_solar": {
+        "name": "Solar power for the radiators"
+      },
+      "radiators_budget": {
+        "name": "Radiators power budget"
+      },
+      "solar_surplus": {
+        "name": "Solar surplus"
+      },
+      "alerts": {
+        "name": "Alerts"
+      },
+      "last_decision": {
+        "name": "Last decision"
+      },
+      "hot_water": {
+        "name": "Hot water at 40 °C"
+      }
+    },
+    "switch": {
+      "advisory_mode": {
+        "name": "Advisory mode"
+      }
+    }
+  }
+}

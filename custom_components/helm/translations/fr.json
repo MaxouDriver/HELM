@@ -1,0 +1,160 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Helm",
+        "description": "Entités que Helm lit et pilote. Les valeurs proposées sont celles de l'installation décrite dans l'ADR-001.",
+        "data": {
+          "tempo_today": "Couleur Tempo aujourd'hui",
+          "tempo_tomorrow": "Couleur Tempo demain",
+          "tempo_after_tomorrow_red": "Jour rouge après-demain (J+2)",
+          "grid_power": "Puissance réseau (+ import, - export)",
+          "solar_power": "Puissance de production solaire",
+          "solar_radiation": "Rayonnement solaire (ciel stable)",
+          "battery_soc": "Charge de la batterie (SOC)",
+          "battery_input_power": "Puissance d'entrée AC de la batterie",
+          "battery_output_power": "Puissance de sortie AC de la batterie",
+          "battery_usable_capacity": "Capacité utile de la batterie (kWh)",
+          "battery_round_trip_efficiency": "Rendement aller-retour mesuré (AC)",
+          "battery_charge_efficiency": "Rendement de charge mesuré",
+          "battery_mode_select": "Mode de fonctionnement de la batterie",
+          "battery_charge_power_number": "Limite de puissance de charge",
+          "battery_soc_min_number": "Limite basse de SOC",
+          "battery_soc_max_number": "Limite haute de SOC",
+          "boiler_switch": "Relais du ballon",
+          "boiler_temp_top": "Température du ballon (haut)",
+          "boiler_temp_bottom": "Température du ballon (bas)",
+          "vmc_switch": "Relais du chauffage VMC",
+          "vmc_temperature": "Température de la pièce chauffée par la VMC",
+          "vmc_manual": "Mode manuel du chauffage VMC",
+          "radiators_power": "Puissance des radiateurs (Radiator Orchestrator)",
+          "radiators_absorbable": "Puissance solaire absorbable par les radiateurs",
+          "notify_service": "Service de notification des alertes (ex. notify.mobile_app_x)"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Helm est déjà configuré."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Entités",
+        "data": {
+          "tempo_today": "Couleur Tempo aujourd'hui",
+          "tempo_tomorrow": "Couleur Tempo demain",
+          "tempo_after_tomorrow_red": "Jour rouge après-demain (J+2)",
+          "grid_power": "Puissance réseau (+ import, - export)",
+          "solar_power": "Puissance de production solaire",
+          "solar_radiation": "Rayonnement solaire (ciel stable)",
+          "battery_soc": "Charge de la batterie (SOC)",
+          "battery_input_power": "Puissance d'entrée AC de la batterie",
+          "battery_output_power": "Puissance de sortie AC de la batterie",
+          "battery_usable_capacity": "Capacité utile de la batterie (kWh)",
+          "battery_round_trip_efficiency": "Rendement aller-retour mesuré (AC)",
+          "battery_charge_efficiency": "Rendement de charge mesuré",
+          "battery_mode_select": "Mode de fonctionnement de la batterie",
+          "battery_charge_power_number": "Limite de puissance de charge",
+          "battery_soc_min_number": "Limite basse de SOC",
+          "battery_soc_max_number": "Limite haute de SOC",
+          "boiler_switch": "Relais du ballon",
+          "boiler_temp_top": "Température du ballon (haut)",
+          "boiler_temp_bottom": "Température du ballon (bas)",
+          "vmc_switch": "Relais du chauffage VMC",
+          "vmc_temperature": "Température de la pièce chauffée par la VMC",
+          "vmc_manual": "Mode manuel du chauffage VMC",
+          "radiators_power": "Puissance des radiateurs (Radiator Orchestrator)",
+          "radiators_absorbable": "Puissance solaire absorbable par les radiateurs",
+          "notify_service": "Service de notification des alertes (ex. notify.mobile_app_x)"
+        }
+      },
+      "settings": {
+        "title": "Réglages",
+        "data": {
+          "wear_cost": "Coût d'usure de la batterie",
+          "min_margin": "Marge minimale d'une charge réseau",
+          "boiler_margin": "Marge du ballon solaire",
+          "charge_target_soc": "Cible de la charge réseau",
+          "soc_min": "Plage SOC basse",
+          "soc_max": "Plage SOC haute",
+          "charge_power": "Puissance de charge réseau",
+          "day_power_limit": "Limite de puissance le jour",
+          "night_power_limit": "Limite de puissance la nuit",
+          "priority_discharge_w": "Décharger seulement au-delà de ce tirage (0 = toujours)",
+          "boiler_power": "Puissance du ballon",
+          "vmc_power": "Puissance du chauffage VMC",
+          "vmc_on_below": "Chauffage VMC allumé sous",
+          "vmc_off_above": "Chauffage VMC coupé au-dessus de",
+          "expensive_wide_range": "Plage 5-100 % les jours chers (une fois validée)",
+          "boiler_volume": "Volume du ballon",
+          "hot_water_alert_liters": "Alerte sous ce volume d'eau à 40 °C",
+          "prices_valid_from": "Grille de prix en vigueur depuis le",
+          "blue_hc": "Bleu heure creuse",
+          "blue_hp": "Bleu heure pleine",
+          "white_hc": "Blanc heure creuse",
+          "white_hp": "Blanc heure pleine",
+          "red_hc": "Rouge heure creuse",
+          "red_hp": "Rouge heure pleine"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery_mode": {
+        "name": "Mode batterie",
+        "state": {
+          "quick_charge": "Charge réseau",
+          "smart_matching": "Suivi du compteur",
+          "smart_charge_only": "Charge seule"
+        }
+      },
+      "battery_rule": {
+        "name": "Règle batterie"
+      },
+      "charge_start": {
+        "name": "Début de la charge réseau"
+      },
+      "water_heater": {
+        "name": "Ballon",
+        "state": {
+          "on": "Allumé",
+          "off": "Éteint",
+          "unchanged": "Inchangé"
+        }
+      },
+      "vmc_heater": {
+        "name": "Chauffage VMC",
+        "state": {
+          "on": "Allumé",
+          "off": "Éteint",
+          "unchanged": "Inchangé"
+        }
+      },
+      "radiators_solar": {
+        "name": "Puissance solaire attribuée aux radiateurs"
+      },
+      "radiators_budget": {
+        "name": "Budget de puissance des radiateurs"
+      },
+      "solar_surplus": {
+        "name": "Surplus solaire"
+      },
+      "alerts": {
+        "name": "Alertes"
+      },
+      "last_decision": {
+        "name": "Dernière décision"
+      },
+      "hot_water": {
+        "name": "Eau chaude à 40 °C"
+      }
+    },
+    "switch": {
+      "advisory_mode": {
+        "name": "Mode conseil"
+      }
+    }
+  }
+}
