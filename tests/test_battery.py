@@ -4,7 +4,9 @@ Calendar: Monday 7 December 2026 is red (as it really was).
 """
 
 from dataclasses import replace
+from datetime import timedelta
 
+import pytest
 from engine import Alert, BatteryMode, Memory, Rule, Settings, decide
 from helpers import BLUE, RED, WHITE, S, at, boiler, snap, tempo
 
@@ -142,6 +144,61 @@ def test_discharge_keeps_going_inside_the_hysteresis():
     d = run(at(2026, 12, 14, 15), tariff=t, grid=0, battery_power=-300)
     d = run(at(2026, 12, 14, 15, 10), tariff=t, grid=0, battery_power=-300, mem=d.memory)
     assert d.battery.rule is Rule.R4_SOLAR_CYCLE
+
+
+def test_cycling_radiators_still_discharge_the_battery():
+    """1000 W on and off: 600 W on average, but never 5 min in a row above 400 W."""
+    t = tempo(d20261214=WHITE, d20261215=WHITE)
+    start = at(2026, 12, 14, 7)
+    mem, modes = Memory(priority_discharge_active=False), []
+    for minute in range(120):
+        d = run(start + timedelta(minutes=minute), tariff=t, grid=1100 if minute % 6 < 3 else 100, mem=mem)
+        mem = d.memory
+        modes.append(d.battery.mode)
+    assert modes[-90:] == [BatteryMode.SMART_MATCHING] * 90
+
+
+def test_low_average_stays_held_despite_short_cycles():
+    t = tempo(d20261214=WHITE, d20261215=WHITE)
+    start = at(2026, 12, 14, 7)
+    mem = Memory(priority_discharge_active=False)
+    for minute in range(120):
+        d = run(start + timedelta(minutes=minute), tariff=t, grid=1100 if minute % 10 == 5 else 100, mem=mem)
+        mem = d.memory
+        assert d.battery.rule is Rule.R10_LOW_DEMAND
+
+
+@pytest.mark.parametrize("gap_seconds", [5, 60, 600])
+def test_meter_dropout_does_not_flip_the_battery_mode(gap_seconds):
+    t = tempo(d20261214=BLUE, d20261215=BLUE)
+    start = at(2026, 12, 14, 15)
+    held = run(start, tariff=t, grid=100, mem=Memory(priority_discharge_active=False))
+    d = run(start + timedelta(seconds=gap_seconds), tariff=t, grid=None, mem=held.memory)
+    assert d.battery.rule is Rule.R10_LOW_DEMAND
+    assert (Alert.INPUT_MISSING in d.alerts) is (gap_seconds > 120)
+    active = run(start, tariff=t, grid=900)
+    d = run(start + timedelta(seconds=gap_seconds), tariff=t, grid=None, mem=active.memory)
+    assert d.battery.rule is Rule.R4_SOLAR_CYCLE
+
+
+def test_meter_dropout_does_not_restart_a_paused_grid_charge():
+    heater = boiler(on=True, heating=True)
+    d = run(at(2026, 12, 7, 3), soc=20, grid=5200, boiler=heater)
+    assert d.battery.rule is Rule.POWER_LIMIT_SHIFT
+    later = at(2026, 12, 7, 3) + timedelta(seconds=5)
+    d2 = run(later, soc=20, grid=None, boiler=heater, mem=d.memory)
+    assert d2.battery.rule is Rule.POWER_LIMIT_SHIFT
+    assert d2.allocation.radiators_budget == d.allocation.radiators_budget
+
+
+def test_meter_dropout_holds_the_demand_when_the_battery_stops():
+    t = tempo(d20261214=BLUE, d20261215=BLUE)
+    start = at(2026, 12, 14, 23)
+    d = run(start, tariff=t, grid=5600, battery_power=-800)
+    assert d.battery.rule is Rule.R10_PEAK_SHAVING
+    d = run(start + timedelta(seconds=5), tariff=t, grid=None, battery_power=0, mem=d.memory)
+    assert d.battery.rule is Rule.R10_PEAK_SHAVING
+    assert d.details["grid_power"] == 6400
 
 
 def test_red_peak_ignores_the_low_demand_gate():

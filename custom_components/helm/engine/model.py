@@ -71,11 +71,16 @@ class Settings:
     day_power_limit: float = 5200.0
     night_power_limit: float = 6000.0
     peak_shave_hold_min: float = 5.0
-    # R10: discharge only when the house would import more than this
+    # A missing meter reading is replaced by the last one for this long.
+    meter_hold_min: float = 2.0
+    # R10: discharge only when the house would import more than this on average
     # (0 disables). Losses are ~33 W fixed + 2.6 %: high power discharge pays.
     priority_discharge_w: float = 400.0
     priority_discharge_hysteresis_w: float = 150.0
-    # The demand must stay across the threshold this long before the mode
+    # Radiators cycle between 0 and full power within minutes: R10 compares the
+    # average demand over about this long, never one reading.
+    demand_average_min: float = 15.0
+    # The average must stay across the threshold this long before the mode
     # changes: every change is a write to the Zendure.
     priority_discharge_confirm_min: float = 5.0
     # Boiler (water heater on a relay)
@@ -138,6 +143,10 @@ class Memory:
     charging_for: datetime | None = None
     charging_since: datetime | None = None
     peak_shave_until: datetime | None = None
+    # House demand (grid power without the battery): last measure and average.
+    demand: float | None = None
+    demand_at: datetime | None = None
+    demand_average: float | None = None
     priority_discharge_active: bool = True
     priority_discharge_pending_since: datetime | None = None
     # Boiler on solar

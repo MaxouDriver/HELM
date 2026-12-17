@@ -108,11 +108,14 @@ La CI GitHub lance les deux suites, hassfest et la validation HACS.
 ## Choix d'interprétation à valider
 
 - **R10 « décharge au-delà de 400 W »** : hors heure pleine chère, la batterie passe en
-  `smart_charge_only` quand la maison tirerait moins de 400 W. Elle repasse en
-  `smart_matching` au-dessus de 400 W, avec une hystérésis de 150 W. Le changement n'a lieu
+  `smart_charge_only` quand la maison tirerait moins de 400 W en moyenne. Elle repasse en
+  `smart_matching` au-dessus de 400 W, avec une hystérésis de 150 W. La moyenne porte sur
+  environ 15 min, car les radiateurs s'allument et s'éteignent sans cesse. Le changement n'a lieu
   qu'après 5 min de suite de l'autre côté du seuil : chaque changement de mode est une
   écriture dans la Zendure. Les jours rouges, elle décharge toujours. Mettre le réglage à 0
   désactive ce seuil.
+- **Coupure du compteur** : si la puissance réseau manque, Helm garde la dernière mesure
+  pendant 2 min, sans alerte. Au-delà, il alerte et garde le dernier choix de R10.
 - **R5** ne s'applique que si la couleur de demain est publiée. Une couleur seulement
   supposée rouge ne fait pas garder le solaire.
 - **Chauffage VMC** : c'est un chauffage, il revient donc à Radiator Orchestrator

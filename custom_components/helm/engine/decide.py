@@ -16,6 +16,7 @@ when the engine stops) lives in Home Assistant, not here.
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 from datetime import datetime, timedelta
 
@@ -45,6 +46,32 @@ from .tariff import (
 
 def _minutes(delta: timedelta) -> float:
     return delta.total_seconds() / 60
+
+
+# --- Meter ----------------------------------------------------------------------
+
+
+def read_meter(snap: Snapshot, settings: Settings, mem: Memory) -> tuple[Snapshot, Memory]:
+    """Bridge short meter dropouts and keep the average demand of the house.
+
+    The demand is held rather than the grid power: the Zendure stops when it
+    loses the meter, which moves the grid power but not the house.
+    """
+    now = snap.now
+    recent = mem.demand_at is not None and _minutes(now - mem.demand_at) <= settings.meter_hold_min
+    if snap.grid_power is None:
+        if recent and mem.demand is not None:
+            snap = replace(snap, grid_power=mem.demand + snap.battery.power)
+        return snap, mem
+    demand = snap.grid_power - snap.battery.power
+    average = mem.demand_average
+    if average is None or mem.demand is None or mem.demand_at is None:
+        average = demand
+    elif recent:
+        # The previous reading held until this one; older gaps are not counted.
+        weight = 1 - math.exp(-max(0.0, _minutes(now - mem.demand_at)) / settings.demand_average_min)
+        average += (mem.demand - average) * weight
+    return snap, replace(mem, demand=demand, demand_at=now, demand_average=average)
 
 
 # --- Surplus --------------------------------------------------------------------
@@ -228,10 +255,12 @@ def decide_battery_peak(
             mem,
         )
 
-    if settings.priority_discharge_w > 0 and snap.grid_power is not None:
-        demand = snap.grid_power - snap.battery.power
+    if settings.priority_discharge_w > 0 and mem.demand_average is not None:
+        demand = mem.demand_average
         active = mem.priority_discharge_active
-        if active:
+        if snap.grid_power is None:
+            wanted = active  # no meter: keep the last choice
+        elif active:
             wanted = demand >= settings.priority_discharge_w - settings.priority_discharge_hysteresis_w
         else:
             wanted = demand >= settings.priority_discharge_w
@@ -247,7 +276,7 @@ def decide_battery_peak(
                     settings,
                     BatteryMode.SMART_CHARGE_ONLY,
                     Rule.R10_LOW_DEMAND,
-                    f"house draws {demand:.0f} W: too little to discharge efficiently",
+                    f"house draws {demand:.0f} W on average: too little to discharge efficiently",
                 ),
                 mem,
             )
@@ -306,6 +335,7 @@ def apply_power_limit(
 def decide(snap: Snapshot, tariff: TariffProvider, settings: Settings, mem: Memory | None = None) -> Decision:
     mem = mem or Memory()
     now = snap.now
+    snap, mem = read_meter(snap, settings, mem)
     slots = tariff.slots(now)
     slot = current_slot(slots, now)
     alerts: list[Alert] = list(tariff.warnings(now))
