@@ -105,3 +105,51 @@ async def test_options_flow_saves_settings(hass: HomeAssistant, freezer) -> None
     await hass.async_block_till_done()
     assert entry.options["night_power_limit"] == 5200
     assert entry.options["red_hp"] == 0.7295
+
+
+async def _client(hass: HomeAssistant, hass_ws_client, hass_admin_user):
+    # The default token carries the real date: not valid at the frozen one.
+    refresh = await hass.auth.async_create_refresh_token(hass_admin_user, "https://example.com/app")
+    return await hass_ws_client(hass, hass.auth.async_create_access_token(refresh))
+
+
+async def test_panel_feed(hass: HomeAssistant, freezer, hass_ws_client, hass_admin_user) -> None:
+    entry = await _setup(hass, freezer)
+    assert "helm" in hass.data["frontend_panels"]
+    client = await _client(hass, hass_ws_client, hass_admin_user)
+    await client.send_json_auto_id({"type": "helm/subscribe"})
+    assert (await client.receive_json(timeout=5))["success"]
+    data = (await client.receive_json(timeout=5))["event"]
+    assert data["decision"]["battery"]["rule"] == "R1"
+    assert data["advisory_switch"] == "switch.helm_advisory_mode"
+    assert data["tariff"][0]["color"] == "blue"
+    assert data["entities"]["grid"] == "sensor.grid_power_fast"
+    # The feed follows the controller through a reload.
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    await entry.runtime_data.async_run()
+    assert (await client.receive_json(timeout=5))["event"]["history"]
+    assert "helm" in hass.data["frontend_panels"]
+
+
+async def test_panel_leaves_with_the_integration(
+    hass: HomeAssistant, freezer, hass_ws_client, hass_admin_user
+) -> None:
+    entry = await _setup(hass, freezer)
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert "helm" not in hass.data["frontend_panels"]
+    client = await _client(hass, hass_ws_client, hass_admin_user)
+    await client.send_json_auto_id({"type": "helm/subscribe"})
+    assert (await client.receive_json(timeout=5))["error"]["code"] == "not_found"
+
+
+async def test_decision_log_survives_a_restart(hass: HomeAssistant, freezer) -> None:
+    entry = await _setup(hass, freezer)
+    before = list(entry.runtime_data.history)
+    assert before
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    await entry.runtime_data.async_run()
+    # Restored, and the same decision is not logged twice.
+    assert list(entry.runtime_data.history) == before

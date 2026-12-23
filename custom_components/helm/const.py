@@ -14,6 +14,7 @@ TICK_SECONDS = 60  # the engine runs every minute and on every input change
 DEBOUNCE_SECONDS = 5
 JUMP_DELAY_SECONDS = 20  # wait for the meter after the water-heater contactor closes
 HISTORY_SIZE = 50
+JOURNAL_SAVE_DELAY = 60  # decisions and commands are written to disk at most this often
 EVENT_DECISION = f"{DOMAIN}_decision"
 
 # --- Inputs (config entry data) -------------------------------------------------

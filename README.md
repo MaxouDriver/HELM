@@ -16,6 +16,9 @@ custom_components/helm/
 │   ├── decide.py    surplus, batterie (R1-R10), limite de puissance
 │   └── boiler.py    ballon : nuit, solaire, indicateurs
 ├── controller.py    lit les capteurs, appelle le moteur, applique les ordres
+├── panel.py         panneau « Helm » de la barre latérale
+├── websocket.py     données du panneau, envoyées après chaque calcul
+├── frontend/        le panneau (JavaScript simple, sans compilation)
 ├── sensor.py        ce que Helm veut et pourquoi
 └── switch.py        mode conseil
 ```
@@ -68,6 +71,19 @@ n'est qu'un fournisseur de prix parmi d'autres.
 Chaque changement de décision est aussi émis comme évènement `helm_decision`.
 Le logbook et l'historique gardent ainsi la trace de chaque choix.
 
+## Le panneau
+
+Helm ajoute une page **Helm** à la barre latérale, sans rien à configurer :
+
+- la décision en cours pour la batterie et le ballon, et sa raison ;
+- les puissances actuelles, la limite de puissance et le partage du surplus solaire ;
+- les courbes des dernières 24 heures, lues dans les statistiques de Home Assistant ;
+- les prix à venir, les alertes, les dernières décisions et commandes ;
+- le passage en mode conseil et le retour, avec confirmation.
+
+Le panneau est en français si Home Assistant est en français, sinon en anglais.
+Les 50 dernières décisions et commandes sont conservées au redémarrage.
+
 ## Installation et mise en route
 
 1. Ajouter le dépôt dans HACS (intégration personnalisée), installer, redémarrer.
@@ -98,7 +114,7 @@ Tant qu'Orchestrator n'est pas adapté (étape 4 de l'ADR), les deux intégratio
 ## Tests
 
 ```bash
-uv venv -p 3.13 .venv && uv pip install -p .venv pytest pytest-homeassistant-custom-component
+uv venv -p 3.13 .venv && uv pip install -p .venv pytest pytest-homeassistant-custom-component home-assistant-frontend
 .venv/bin/pytest -q                                   # moteur : un scénario par règle
 .venv/bin/pytest -q -c tests_ha/pytest.ini tests_ha   # intégration dans un Home Assistant de test
 ```

@@ -6,7 +6,7 @@ The Home Assistant integration around it only reads sensors into a
 """
 
 from .boiler import heating_from_jump, hot_water_liters, solar_threshold
-from .decide import decide
+from .decide import boiler_load_now, decide
 from .model import (
     Alert,
     Allocation,
@@ -51,6 +51,7 @@ __all__ = [
     "TempoColor",
     "TempoPrices",
     "TempoTariff",
+    "boiler_load_now",
     "decide",
     "heating_from_jump",
     "hot_water_liters",
