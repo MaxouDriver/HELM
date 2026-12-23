@@ -86,3 +86,22 @@ async def test_water_heater_jump_is_read_without_the_battery(hass: HomeAssistant
     await hass.async_block_till_done()
     assert entry.runtime_data._boiler_heating is True
     assert entry.runtime_data._boiler_power == 1200
+
+
+async def test_options_flow_saves_settings(hass: HomeAssistant, freezer) -> None:
+    entry = await _setup(hass, freezer)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.options.async_configure(result["flow_id"], dict(entry.data))
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "settings"
+    defaults = {
+        k.schema: k.default() for k in result["data_schema"].schema if callable(getattr(k, "default", None))
+    }
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**defaults, "night_power_limit": 5200}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options["night_power_limit"] == 5200
+    assert entry.options["red_hp"] == 0.7295

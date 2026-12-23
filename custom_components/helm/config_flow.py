@@ -114,7 +114,7 @@ def _settings_schema(current: dict[str, Any]) -> vol.Schema:
         schema[vol.Required(key, default=current.get(key, getattr(TEMPO_PRICES_2026_08, key)))] = (
             selector.NumberSelector(
                 selector.NumberSelectorConfig(
-                    min=0, max=2, step=0.0001, unit_of_measurement="€/kWh", mode=selector.NumberSelectorMode.BOX
+                    min=0, max=2, step="any", unit_of_measurement="€/kWh", mode=selector.NumberSelectorMode.BOX
                 )
             )
         )
